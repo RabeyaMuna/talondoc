@@ -1,17 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches:
-      - main
-    tags:
-      - "*"
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-  merge_group:
+on: push
 
 defaults:
   run:
@@ -19,7 +8,7 @@ defaults:
 
 env:
   # NOTE: The default Python version is installed with actions/setup-python.
-  DEFAULT_PYTHON_VERSION: "3.11"
+  DEFAULT_PYTHON_VERSION: '3.11'
 
 jobs:
   ################################################################################
@@ -31,33 +20,33 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get source
-        uses: actions/checkout@v7
-        with:
-          submodules: true
+    - name: Get source
+      uses: actions/checkout@v3
+      with:
+        submodules: true
 
-      - # Required to run job via act: https://github.com/nektos/act
-        name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          cache: "pip"
-          cache-dependency-path: "./requirements-ci.txt"
-          python-version: ${{ env.DEFAULT_PYTHON_VERSION }}
+        # Required to run job via act: https://github.com/nektos/act
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        cache: pip
+        cache-dependency-path: ./requirements-ci.txt
+        python-version: ${{ env.DEFAULT_PYTHON_VERSION }}
 
-      - # Required to run job via act: https://github.com/nektos/act
-        name: Setup dependencies
-        run: pip install -r "./requirements-ci.txt"
+        # Required to run job via act: https://github.com/nektos/act
+    - name: Setup dependencies
+      run: pip install -r "./requirements-ci.txt"
 
-      - name: Build sdist
-        run: pipx run --spec build pyproject-build --outdir dist
+    - name: Build sdist
+      run: pipx run --spec build pyproject-build --outdir dist
 
-      - name: Upload sdist
-        uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: |
-            ./dist/*.tar.gz
-            ./dist/*.whl
+    - name: Upload sdist
+      uses: actions/upload-artifact@v3
+      with:
+        name: dist
+        path: |
+          ./dist/*.tar.gz
+          ./dist/*.whl
 
   ################################################################################
   # Test package with Tox
@@ -70,36 +59,36 @@ jobs:
     strategy:
       matrix:
         os:
-          - name: "Linux"
-            type: "ubuntu-latest"
-          - name: "macOS"
-            type: "macos-latest"
-          - name: "Windows"
-            type: "windows-latest"
+        - name: Linux
+          type: ubuntu-latest
+        - name: macOS
+          type: macos-latest
+        - name: Windows
+          type: windows-latest
 
     steps:
-      - name: Get source
-        uses: actions/checkout@v7
-        with:
-          submodules: true
+    - name: Get source
+      uses: actions/checkout@v3
+      with:
+        submodules: true
 
-      - # Required to run job via act: https://github.com/nektos/act
-        name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          cache: "pip"
-          cache-dependency-path: "./requirements-ci.txt"
-          python-version: |
-            3.10
-            3.11
-            3.12
+        # Required to run job via act: https://github.com/nektos/act
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        cache: pip
+        cache-dependency-path: ./requirements-ci.txt
+        python-version: |
+          3.9
+          3.10
+          3.11
 
-      - # Required to run job via act: https://github.com/nektos/act
-        name: Setup dependencies
-        run: pip install -r "./requirements-ci.txt"
+        # Required to run job via act: https://github.com/nektos/act
+    - name: Setup dependencies
+      run: pip install -r "./requirements-ci.txt"
 
-      - name: Test
-        run: pipx run tox
+    - name: Test
+      run: pipx run tox
 
   ################################################################################
   # Publish docs to GitHub Pages
@@ -108,54 +97,33 @@ jobs:
   publish-docs-to-github-pages:
     name: Publish docs to GitHub Pages
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
     needs: [test]
 
-    # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-
-    # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-    # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
-    concurrency:
-      group: "pages"
-      cancel-in-progress: false
-
     steps:
-      - name: Get source
-        uses: actions/checkout@v7
-        with:
-          submodules: true
+    - name: Get source
+      uses: actions/checkout@v3
+      with:
+        submodules: true
 
-      - # Required to run job via act: https://github.com/nektos/act
-        name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          cache: "pip"
-          cache-dependency-path: "./pyproject.toml"
-          python-version: ${{ env.DEFAULT_PYTHON_VERSION }}
+        # Required to run job via act: https://github.com/nektos/act
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        cache: pip
+        cache-dependency-path: ./pyproject.toml
+        python-version: ${{ env.DEFAULT_PYTHON_VERSION }}
 
-      - name: Setup dependencies
-        run: pip install .[docs]
+    - name: Setup dependencies
+      run: pip install .[docs]
 
-      - name: Build docs
-        run: |
-          python -X utf8 -m talondoc autogen example/docs -o community --generate-index
-          python -X utf8 -m talondoc build example/docs example/docs/_build
+    - name: Build docs
+      run: ./example/build.sh
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: example/docs/_build
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+    - name: Publish docs to GitHub Pages
+      uses: JamesIves/github-pages-deploy-action@v4.4.1
+      with:
+        branch: docs
+        folder: example/docs/_build/html
 
   ################################################################################
   # Publish package to GitHub Releases
@@ -171,19 +139,19 @@ jobs:
       contents: write
 
     steps:
-      - name: Download dist
-        uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
+    - name: Download dist
+      uses: actions/download-artifact@v3
+      with:
+        name: dist
+        path: dist
 
-      - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            dist/*.tar.gz
-            dist/*.whl
-          fail_on_unmatched_files: true
+    - name: Publish to GitHub Releases
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          dist/*.tar.gz
+          dist/*.whl
+        fail_on_unmatched_files: true
 
   ################################################################################
   # Publish package to PyPI
@@ -197,19 +165,19 @@ jobs:
 
     environment:
       name: pypi
-      url: https://pypi.org/p/talondoc
+      url: https://pypi.org/p/talonfmt
 
     permissions:
       id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
 
     steps:
-      - name: Download dist
-        uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
+    - name: Download dist
+      uses: actions/download-artifact@v3
+      with:
+        name: dist
+        path: dist
 
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist
+    - name: Publish to PyPI
+      uses: pypa/gh-action-pypi-publish@release/v1
+      with:
+        packages-dir: dist
