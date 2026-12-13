@@ -32,13 +32,13 @@ jobs:
 
     steps:
       - name: Get source
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           submodules: true
 
       - # Required to run job via act: https://github.com/nektos/act
         name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           cache: "pip"
           cache-dependency-path: "./requirements-ci.txt"
@@ -52,7 +52,7 @@ jobs:
         run: pipx run --spec build pyproject-build --outdir dist
 
       - name: Upload sdist
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: |
@@ -79,20 +79,20 @@ jobs:
 
     steps:
       - name: Get source
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           submodules: true
 
       - # Required to run job via act: https://github.com/nektos/act
         name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           cache: "pip"
           cache-dependency-path: "./requirements-ci.txt"
           python-version: |
-            3.9
             3.10
             3.11
+            3.12
 
       - # Required to run job via act: https://github.com/nektos/act
         name: Setup dependencies
@@ -108,17 +108,30 @@ jobs:
   publish-docs-to-github-pages:
     name: Publish docs to GitHub Pages
     runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [test]
+
+    # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
+    # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
 
     steps:
       - name: Get source
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           submodules: true
 
       - # Required to run job via act: https://github.com/nektos/act
         name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           cache: "pip"
           cache-dependency-path: "./pyproject.toml"
@@ -128,13 +141,21 @@ jobs:
         run: pip install .[docs]
 
       - name: Build docs
-        run: ./example/build.sh
+        run: |
+          python -X utf8 -m talondoc autogen example/docs -o community --generate-index
+          python -X utf8 -m talondoc build example/docs example/docs/_build
 
-      - name: Publish docs to GitHub Pages
-        uses: JamesIves/github-pages-deploy-action@v4.4.1
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
         with:
-          branch: docs
-          folder: example/docs/_build/html
+          path: example/docs/_build
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
 
   ################################################################################
   # Publish package to GitHub Releases
@@ -151,13 +172,13 @@ jobs:
 
     steps:
       - name: Download dist
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
 
       - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/*.tar.gz
@@ -176,14 +197,14 @@ jobs:
 
     environment:
       name: pypi
-      url: https://pypi.org/p/talonfmt
+      url: https://pypi.org/p/talondoc
 
     permissions:
       id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
 
     steps:
       - name: Download dist
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
